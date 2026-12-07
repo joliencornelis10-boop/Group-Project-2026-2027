@@ -1,0 +1,181 @@
+# Group Project 2026-2027
+INTRODUCTION
+The protein metallothionein (MT) is a protein capable of binding heavy metals, and thus protects organisms from detrimental effects induced by heavy metals.  We want to investigate the regulation of this protein in response to metal exposure in a springtail. Here, we seek to answer the following research questions: (i) is there constitutive expression of MT (i.e. production of MT is always the same, regardless of the metal concentration to which an individual is exposed) or (ii) is there increased and thus inducible expression of this protein in response to metal exposure. To test this, in the lab MT expression was measured per population using real-time PCR for an exposure to 5 different cadmium concentrations (0 µg/g, 10 µg/g, 20 µg/g, 50 µg/g, 100 µg/g). For each exposure, three individuals from the population were tested each time (i.e., 15 individuals per population). This was repeated for two reference populations and two populations with long-term exposure to cadmium.
+
+De onderzoeksvragen:
+1) Is er een continue expressie (dus expressie zonder aanwezigheid van cd?
+2) Is er geïnduceerde expressie (stijgt deze expressie bij stijgende cd?
+
+
+STEP 1:
+Data exploration
+- respons variable= mt = continuos
+- explanitory variable = exp (fixed), pop (random), cd (fixed)
+- Observations - dependent
+- plots
+
+# importing data
+```{r}
+library(ggplot2)
+library(emmeans)
+library(car)
+
+data <- read.table("Data1.txt", header = TRUE)
+View(data)
+
+# some data is a not numerical so:
+data$exp <- factor(data$exp)
+data$pop <- factor(data$pop)
+```
+
+# plots
+```{r}
+test1 <- ggplot(data, aes(cd, mt, colour=pop)) + 
+  geom_point()
+test1
+
+test2 <- ggplot(data, aes(cd, mt, colour=pop)) + 
+  geom_point() +
+  facet_wrap(~exp) +
+  geom_smooth(method = "lm")
+test2
+
+test3 <- ggplot(data, aes(pop, mt)) +
+  geom_point()
+test3
+
+test4 <- ggplot(data, aes(factor(cd), mt)) + 
+  geom_boxplot()
+test4
+
+```
+
+
+STEP 2:
+We have dependent observations and a continous respons
+Use of a model > LMM
+
+
+STEP 3:
+Model fitting 
+mt ~ cd + exp + cd:exp
+WANT
+we kijken niet naar het effect van de pop op de mt concentratie.
+We willen wel het verschil zien in toegevoegde cd en het verschil tussen de R en E. We kijken ook naar de interactie van deze 2.
+Exp kan niet gelinkt worden aan pop want exp is verschillend tss de pop.
+
+```{r}
+library(lme4)
+library(lmerTest)
+library(emmeans)
+model <- lmer(mt ~ cd + exp + cd:exp + (1|exp:pop), data=data)
+summary(model)
+
+```
+Interpretatie:
+
+Intercept = 100,05
+- Bij cd = 0, ligt de mt van R op 100,05
+- Deze is zeer significant
+
+cd = 0,1169
+- Een helling van 0,1169 op de mt expressie voor R.
+- cd heeft een helling aangezien we deze als continue hebben gekozen
+- niet significant
+
+expE = 7,6491
+- Een verschil van + 7,6491 voor E bij cd=0 in vergelijking met R
+- Niet significant verschil
+
+cd:expE = 1,2850
+- Het veschil van +1,2850 voor E in vergelijking met R 
+- significant
+
+
+
+STEP 4:
+Controlling assumptions
+- qqplot
+- normallity
+- homoscedasticity
+- multicollinearity
+- disperion
+- outliers
+
+```{r}
+# Homoscedasticity
+plot(model)
+
+# Normality
+qqnorm(residuals(model))
+qqline(residuals(model))
+
+shapiro.test(residuals(model))
+
+# multicollineariteit - variance inflation factor
+vif(model)
+```
+
+homoscedasticiteit is in orde
+Normaliteit is in orde, shapiro is goed (>0.05, wijken niet af van de normaalverdeling)
+vif heeft goede waarden (<4-5)
+
+STEP 5:
+make it easier
+
+Moet niet gedaan worden aangezien blijkt uit stap 3 dat de interactie variable significant is.
+
+
+I don't get this;
+STEP 6:
+Final interpreattion & post-hoc analysis
+```{r}
+anova(model, ddf = "Satterthwaite", type = 3)
+```
+interpretatie:
+cd > significant effect van cd op mt
+exp > geen significant effect van exp op mt
+cd:exp > significante interactie. Effect van cd op mt hangt sterk vast aan exp.
+
+
+```{r}
+emmeans(model, pairwise ~ exp, var = "cd")
+```
+Interpretatie:
+E = 158
+- Gemiddelde mt expressie voor E
+
+R = 104
+- Gemiddelde mt expressie voor R
+
+E-R = 53.9
+- Gemiddelde mt is 53.9 eenheden hoger in E
+- niet significant
+
+
+```{r}
+emmeans(model, pairwise ~ exp | cd, at = list(cd = c(0, 10, 20, 50, 100)))
+```
+Interpretatie:
+cd = 0
+- geen significant verschil tss E en R
+
+cd = 10
+- niet significant verschil
+
+cd=20
+- niet significant verschil
+
+cd=50
+- significant verschil
+- E is veel hoger dan R
+
+cd=100
+- significant verschil
+- E is veel hoger dan R
+
+
+ONDERZOEKSVRAGEN:
+1) JA. Er is een expressie bij cd=0 (E=108, R=100, zie stap 6). Verschil tussen de groepen is niet significant
+
+2) Deels. Helling voor E = 1,2850 en R = 0,1169. De helling van R is niet significant maar de helling van E wel. Er is dus een stijging van mt over cd voor E maar niet voor R (zie stap 3). Je ziet dat het verschil vooral bij latere concentraties te zien is (stap 1 & 6).
